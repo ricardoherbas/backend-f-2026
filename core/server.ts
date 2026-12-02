@@ -14,6 +14,7 @@ import medicamentoRouter from '../routes/medicamentos.route';
 import tratamientoRouter from '../routes/tratamiento.route';
 import parteDiarioRouter from '../routes/parteDiario.route';
 import pagoRouter from '../routes/pago.route';
+import dashboardRouter from '../routes/dashboard.route';
 import {errorMiddleware} from '../middlewares/error.middleware';
 import personasRouter from '../routes/personas.route';
 
@@ -65,6 +66,7 @@ export class Server {
         this.app.use('/api/tratamientos', tratamientoRouter);
         this.app.use('/api/partesDiarios', parteDiarioRouter);
         this.app.use('/api/pagos', pagoRouter);
+        this.app.use('/api/dashboard', dashboardRouter);
         this.app.use('/api/personas', personasRouter);
     }
 
