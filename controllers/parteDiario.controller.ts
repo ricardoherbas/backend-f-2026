@@ -1,12 +1,15 @@
 import {Request, Response, NextFunction} from 'express';
+import {enviarReporte, parsearFormato} from '../utils/reporte';
+import {describirFiltros, leerEnteroPositivo, leerFecha, leerOrden, leerTexto} from '../utils/consulta';
+import {AppError} from '../utils/app-error';
 import {RequestAutenticado} from '../middlewares/auth.middleware';
-import {
-    crearParteDiario,
+import {crearParteDiario,
     obtenerParteDiario,
     listarPartesDiarios,
     listarPartesDiariosPaginado,
     actualizarParteDiario,
-    eliminarParteDiario
+    eliminarParteDiario,
+    generarReportePartesDiarios
 } from '../services/parteDiario.service';
 
 export const crear = async (
@@ -244,6 +247,55 @@ export const eliminar = async (
         res.status(200).json({
             mensaje: 'Parte diario eliminado correctamente'
         });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const reporte = async (
+    req: RequestAutenticado,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        const formato = parsearFormato(req.query.formato);
+        const personaIdFamiliar =
+            req.usuario?.rol === 'familiar'
+                ? req.usuario.persona_id
+                : undefined;
+
+        const personaIdCuidadora =
+            req.usuario?.rol === 'cuidadora'
+                ? req.usuario.persona_id
+                : undefined;
+
+        const fechaDesde = leerFecha(req.query.fechaDesde, 'fechaDesde');
+        const fechaHasta = leerFecha(req.query.fechaHasta, 'fechaHasta');
+
+        if (fechaDesde && fechaHasta && fechaDesde > fechaHasta) {
+            throw new AppError('fechaDesde no puede ser posterior a fechaHasta', 400);
+        }
+
+        const filtros = {
+            search: leerTexto(req.query.search),
+            asignacion_id: leerEnteroPositivo(req.query.asignacion_id, 'asignacion_id'),
+            fecha: leerFecha(req.query.fecha, 'fecha'),
+            fechaDesde,
+            fechaHasta,
+            animo: leerTexto(req.query.animo),
+            sortBy: leerTexto(req.query.sortBy) ?? 'fecha',
+            order: leerOrden(req.query.order, 'DESC')
+        };
+
+        const datos = await generarReportePartesDiarios(filtros, personaIdFamiliar, personaIdCuidadora);
+        datos.descripcionFiltros = describirFiltros({
+            busqueda: filtros.search,
+            animo: filtros.animo,
+            desde: filtros.fechaDesde,
+            hasta: filtros.fechaHasta
+        });
+
+        await enviarReporte(res, 'partes-diarios', formato, datos);
     } catch (error) {
         next(error);
     }

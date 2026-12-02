@@ -1,3 +1,4 @@
+import {enviarReporte, parsearFormato} from '../utils/reporte';
 import {Request, Response, NextFunction} from 'express';
 import {RequestAutenticado} from '../middlewares/auth.middleware';
 import {
@@ -275,7 +276,9 @@ export const reporte = async (
             filtroActivo = valorActivo === 'true';
         }
 
-        const archivo = await generarReporteAsignaciones({
+        const formato = parsearFormato(req.query.formato);
+
+        const datos = await generarReporteAsignaciones({
             search: search ? String(search).trim() : undefined,
             turno_id: ids.turno_id,
             cuidador_id: ids.cuidador_id,
@@ -285,10 +288,7 @@ export const reporte = async (
             order: direccion as 'ASC' | 'DESC',
             personaIdCuidadora
         });
-
-        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        res.setHeader('Content-Disposition', 'attachment; filename="asignaciones.xlsx"');
-        res.status(200).send(archivo);
+        await enviarReporte(res, 'asignaciones', formato, datos);
     } catch (error) {
         next(error);
     }

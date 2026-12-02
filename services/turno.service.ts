@@ -4,7 +4,7 @@ import {
     DatosCrearTurno,
     DatosActualizarTurno
 } from '../interfaces/turno.interface';
-import {Workbook} from 'exceljs';
+import {DatosReporte} from '../utils/reporte';
 import {AppError} from '../utils/app-error';
 import {obtenerCuidadoraPorPersona} from './asignacion.service';
 
@@ -214,34 +214,28 @@ const LIMITE_REPORTE = 10000;
 
 export const generarReporteTurnos = async (
     filtros: Omit<FiltrosTurnos, 'page' | 'limit'>
-): Promise<Buffer> => {
+): Promise<DatosReporte> => {
     const {data} = await listarTurnosPaginado({
         ...filtros,
         page: 1,
         limit: LIMITE_REPORTE
     });
 
-    const libro = new Workbook();
-    const hoja = libro.addWorksheet('Turnos');
-
-    hoja.columns = [
-        {header: 'ID', key: 'id', width: 8},
-        {header: 'Día', key: 'dia_semana', width: 16},
-        {header: 'Hora de inicio', key: 'hora_inicio', width: 16},
-        {header: 'Hora de fin', key: 'hora_fin', width: 16},
-        {header: 'Activo', key: 'activo', width: 10}
-    ];
-    hoja.getRow(1).font = {bold: true};
-
-    data.forEach((turno) => {
-        hoja.addRow({
+    return {
+        titulo: 'Turnos',
+        columnas: [
+            {encabezado: 'ID', clave: 'id', ancho: 8},
+            {encabezado: 'Día', clave: 'dia_semana', ancho: 16},
+            {encabezado: 'Hora de inicio', clave: 'hora_inicio', ancho: 16},
+            {encabezado: 'Hora de fin', clave: 'hora_fin', ancho: 16},
+            {encabezado: 'Activo', clave: 'activo', ancho: 10}
+        ],
+        filas: data.map((turno) => ({
             id: turno.id,
             dia_semana: turno.dia_semana,
             hora_inicio: turno.hora_inicio,
             hora_fin: turno.hora_fin,
             activo: turno.activo ? 'Sí' : 'No'
-        });
-    });
-
-    return Buffer.from(await libro.xlsx.writeBuffer());
+        }))
+    };
 };

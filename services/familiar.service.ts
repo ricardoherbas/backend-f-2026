@@ -2,6 +2,8 @@ import {Op, WhereOptions, Order} from 'sequelize';
 import {Familiar, Persona} from '../models';
 import {DatosCrearFamiliar} from '../interfaces/familiar.interface';
 import {AppError} from '../utils/app-error';
+import {DatosReporte} from '../utils/reporte';
+import {LIMITE_REPORTE} from '../utils/consulta';
 
 interface FiltrosFamiliares {
     page: number;
@@ -210,4 +212,49 @@ export const eliminarFamiliar = async (id: number) => {
     }
 
     await familiar.destroy();
+};
+
+type FilaFamiliar = {
+    id: number;
+    persona?: {
+        nombre: string;
+        apellido: string;
+        dni: string;
+        fecha_nacimiento: string | null;
+        telefono: string | null;
+    };
+};
+
+export const generarReporteFamiliares = async (
+    filtros: Omit<Parameters<typeof listarFamiliaresPaginado>[0], 'page' | 'limit'>
+): Promise<DatosReporte> => {
+    const {datos} = await listarFamiliaresPaginado({
+        ...filtros,
+        page: 1,
+        limit: LIMITE_REPORTE
+    });
+
+    return {
+        titulo: 'Familiares',
+        columnas: [
+            {encabezado: 'ID', clave: 'id', ancho: 8},
+            {encabezado: 'Apellido', clave: 'apellido', ancho: 22},
+            {encabezado: 'Nombre', clave: 'nombre', ancho: 22},
+            {encabezado: 'DNI', clave: 'dni', ancho: 14},
+            {encabezado: 'Fecha de nacimiento', clave: 'fecha_nacimiento', ancho: 20},
+            {encabezado: 'Teléfono', clave: 'telefono', ancho: 18}
+        ],
+        filas: datos.map((registro) => {
+            const fila = registro.toJSON() as unknown as FilaFamiliar;
+
+            return {
+                id: fila.id,
+                apellido: fila.persona?.apellido ?? '',
+                nombre: fila.persona?.nombre ?? '',
+                dni: fila.persona?.dni ?? '',
+                fecha_nacimiento: fila.persona?.fecha_nacimiento ?? '',
+                telefono: fila.persona?.telefono ?? ''
+            };
+        })
+    };
 };

@@ -5,6 +5,8 @@ import {
     DatosActualizarTratamiento
 } from '../interfaces/tratamiento.interface';
 import {AppError} from '../utils/app-error';
+import {DatosReporte} from '../utils/reporte';
+import {LIMITE_REPORTE} from '../utils/consulta';
 import {obtenerPacientesVinculados} from './vinculoFamiliar.service';
 import {obtenerPacientesAsignados} from './asignacion.service';
 
@@ -270,4 +272,61 @@ export const eliminarTratamiento = async (
     }
 
     await tratamiento.destroy();
+};
+
+type FilaTratamiento = {
+    id: number;
+    dosis: string;
+    frecuencia: string;
+    horario: string | null;
+    desde: string | null;
+    hasta: string | null;
+    activa: boolean;
+    paciente?: {persona?: {nombre: string; apellido: string; dni: string}};
+    medicamento?: {nombre: string; presentacion: string};
+};
+
+export const generarReporteTratamientos = async (
+    filtros: Omit<Parameters<typeof listarTratamientosPaginado>[0], 'page' | 'limit'>,
+    personaIdFamiliar?: number,
+    personaIdCuidadora?: number
+): Promise<DatosReporte> => {
+    const {datos} = await listarTratamientosPaginado(
+        {...filtros, page: 1, limit: LIMITE_REPORTE},
+        personaIdFamiliar,
+        personaIdCuidadora
+    );
+
+    return {
+        titulo: 'Tratamientos',
+        columnas: [
+            {encabezado: 'ID', clave: 'id', ancho: 8},
+            {encabezado: 'Paciente', clave: 'paciente', ancho: 26},
+            {encabezado: 'DNI', clave: 'dni', ancho: 14},
+            {encabezado: 'Medicamento', clave: 'medicamento', ancho: 24},
+            {encabezado: 'Dosis', clave: 'dosis', ancho: 14},
+            {encabezado: 'Frecuencia', clave: 'frecuencia', ancho: 16},
+            {encabezado: 'Horario', clave: 'horario', ancho: 12},
+            {encabezado: 'Desde', clave: 'desde', ancho: 14},
+            {encabezado: 'Hasta', clave: 'hasta', ancho: 14},
+            {encabezado: 'Activo', clave: 'activa', ancho: 10}
+        ],
+        filas: datos.map((tratamiento) => {
+            const fila = tratamiento.toJSON() as unknown as FilaTratamiento;
+            const persona = fila.paciente?.persona;
+
+            return {
+                id: fila.id,
+                paciente: persona ? `${persona.apellido}, ${persona.nombre}` : '',
+                dni: persona?.dni ?? '',
+                medicamento: fila.medicamento?.nombre ?? '',
+                dosis: fila.dosis,
+                frecuencia: fila.frecuencia,
+                horario: fila.horario ?? '',
+                desde: fila.desde ?? '',
+                hasta: fila.hasta ?? '',
+                activa: fila.activa ? 'Sí' : 'No'
+            };
+        })
+    };
 };

@@ -43,7 +43,9 @@ export class Server {
             // cabecera Origin (curl, Postman, servidor a servidor) no pasan por CORS.
             origin: (origin, callback) => {
                 callback(null, !origin || origin === frontendUrl);
-            }
+            },
+            // Permite al front leer el nombre del archivo en las descargas.
+            exposedHeaders: ['Content-Disposition']
         }));
         this.app.use(express.json());
     }

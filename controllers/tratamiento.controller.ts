@@ -1,12 +1,14 @@
 import {Response, NextFunction} from 'express';
+import {enviarReporte, parsearFormato} from '../utils/reporte';
+import {describirFiltros, leerBooleano, leerEnteroPositivo, leerOrden, leerTexto} from '../utils/consulta';
 import {RequestAutenticado} from '../middlewares/auth.middleware';
-import {
-    crearTratamiento,
+import {crearTratamiento,
     obtenerTratamiento,
     listarTratamientos,
     listarTratamientosPaginado,
     actualizarTratamiento,
-    eliminarTratamiento
+    eliminarTratamiento,
+    generarReporteTratamientos
 } from '../services/tratamiento.service';
 
 export const crear = async (
@@ -217,6 +219,44 @@ export const eliminar = async (
         res.status(200).json({
             mensaje: 'Tratamiento eliminado correctamente'
         });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const reporte = async (
+    req: RequestAutenticado,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        const formato = parsearFormato(req.query.formato);
+        const personaIdFamiliar =
+            req.usuario?.rol === 'familiar'
+                ? req.usuario.persona_id
+                : undefined;
+
+        const personaIdCuidadora =
+            req.usuario?.rol === 'cuidadora'
+                ? req.usuario.persona_id
+                : undefined;
+
+        const filtros = {
+            search: leerTexto(req.query.search),
+            paciente_id: leerEnteroPositivo(req.query.paciente_id, 'paciente_id'),
+            medicamento_id: leerEnteroPositivo(req.query.medicamento_id, 'medicamento_id'),
+            activa: leerBooleano(req.query.activa, 'activa'),
+            sortBy: leerTexto(req.query.sortBy) ?? 'id',
+            order: leerOrden(req.query.order)
+        };
+
+        const datos = await generarReporteTratamientos(filtros, personaIdFamiliar, personaIdCuidadora);
+        datos.descripcionFiltros = describirFiltros({
+            busqueda: filtros.search,
+            activa: filtros.activa
+        });
+
+        await enviarReporte(res, 'tratamientos', formato, datos);
     } catch (error) {
         next(error);
     }

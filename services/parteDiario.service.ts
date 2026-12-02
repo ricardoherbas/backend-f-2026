@@ -7,6 +7,8 @@ import {
 import {obtenerPacientesVinculados} from './vinculoFamiliar.service';
 import {obtenerCuidadoraPorPersona} from './asignacion.service';
 import {AppError} from '../utils/app-error';
+import {DatosReporte} from '../utils/reporte';
+import {LIMITE_REPORTE} from '../utils/consulta';
 
 interface FiltrosPartesDiarios {
     page: number;
@@ -325,4 +327,42 @@ export const eliminarParteDiario = async (
     }
 
     await parte.destroy();
+};
+
+export const generarReportePartesDiarios = async (
+    filtros: Omit<Parameters<typeof listarPartesDiariosPaginado>[0], 'page' | 'limit'>,
+    personaIdFamiliar?: number,
+    personaIdCuidadora?: number
+): Promise<DatosReporte> => {
+    const {datos} = await listarPartesDiariosPaginado(
+        {...filtros, page: 1, limit: LIMITE_REPORTE},
+        personaIdFamiliar,
+        personaIdCuidadora
+    );
+
+    return {
+        titulo: 'Partes diarios',
+        columnas: [
+            {encabezado: 'ID', clave: 'id', ancho: 8},
+            {encabezado: 'Asignación', clave: 'asignacion_id', ancho: 12},
+            {encabezado: 'Fecha', clave: 'fecha', ancho: 14},
+            {encabezado: 'Ánimo', clave: 'animo', ancho: 16},
+            {encabezado: 'Alimentación', clave: 'alimentacion', ancho: 22},
+            {encabezado: 'Descanso', clave: 'descanso', ancho: 22},
+            {encabezado: 'Higiene', clave: 'higiene', ancho: 22},
+            {encabezado: 'Novedades', clave: 'novedades', ancho: 30},
+            {encabezado: 'Observaciones', clave: 'observaciones', ancho: 30}
+        ],
+        filas: datos.map((parte) => ({
+            id: parte.id,
+            asignacion_id: parte.asignacion_id,
+            fecha: String(parte.fecha ?? '').slice(0, 10),
+            animo: parte.animo ?? '',
+            alimentacion: parte.alimentacion ?? '',
+            descanso: parte.descanso ?? '',
+            higiene: parte.higiene ?? '',
+            novedades: parte.novedades ?? '',
+            observaciones: parte.observaciones ?? ''
+        }))
+    };
 };

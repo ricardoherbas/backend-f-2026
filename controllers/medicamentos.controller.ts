@@ -1,11 +1,13 @@
 import {Request, Response, NextFunction} from 'express';
-import {
-    crearMedicamento,
+import {enviarReporte, parsearFormato} from '../utils/reporte';
+import {describirFiltros, leerEnteroPositivo, leerOrden, leerTexto} from '../utils/consulta';
+import {crearMedicamento,
     obtenerMedicamento,
     listarMedicamentos,
     listarMedicamentosPaginado,
     actualizarMedicamento,
-    eliminarMedicamento
+    eliminarMedicamento,
+    generarReporteMedicamentos
 } from '../services/medicamentos.service';
 
 export const crear = async (
@@ -153,6 +155,33 @@ export const eliminar = async (
         res.status(200).json({
             mensaje: 'Medicamento eliminado correctamente'
         });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const reporte = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        const formato = parsearFormato(req.query.formato);
+
+        const filtros = {
+            search: leerTexto(req.query.search),
+            cantidad: leerEnteroPositivo(req.query.cantidad, 'cantidad'),
+            sortBy: leerTexto(req.query.sortBy) ?? 'id',
+            order: leerOrden(req.query.order)
+        };
+
+        const datos = await generarReporteMedicamentos(filtros);
+        datos.descripcionFiltros = describirFiltros({
+            busqueda: filtros.search,
+            cantidad: filtros.cantidad
+        });
+
+        await enviarReporte(res, 'medicamentos', formato, datos);
     } catch (error) {
         next(error);
     }

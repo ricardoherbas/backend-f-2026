@@ -1,7 +1,7 @@
 import {Op, WhereOptions, Order, Includeable} from 'sequelize';
 import {Asignacion, Turno, Cuidadora, Paciente, Persona} from '../models';
 import {DatosCrearAsignacion, DatosActualizarAsignacion} from '../interfaces/asignacion.interface';
-import {Workbook} from 'exceljs';
+import {DatosReporte} from '../utils/reporte';
 import {AppError} from '../utils/app-error';
 
 interface FiltrosAsignaciones {
@@ -322,42 +322,38 @@ const nombreCompleto = (persona?: PersonaReporte): string =>
 
 export const generarReporteAsignaciones = async (
     filtros: Omit<FiltrosAsignaciones, 'page' | 'limit'>
-): Promise<Buffer> => {
+): Promise<DatosReporte> => {
     const {data} = await listarAsignacionesPaginado({
         ...filtros,
         page: 1,
         limit: LIMITE_REPORTE
     });
 
-    const libro = new Workbook();
-    const hoja = libro.addWorksheet('Asignaciones');
+    return {
+        titulo: 'Asignaciones',
+        columnas: [
+            {encabezado: 'ID', clave: 'id', ancho: 8},
+            {encabezado: 'Turno', clave: 'turno', ancho: 30},
+            {encabezado: 'Cuidadora', clave: 'cuidadora', ancho: 28},
+            {encabezado: 'DNI cuidadora', clave: 'dni_cuidadora', ancho: 16},
+            {encabezado: 'Paciente', clave: 'paciente', ancho: 28},
+            {encabezado: 'DNI paciente', clave: 'dni_paciente', ancho: 16},
+            {encabezado: 'Activa', clave: 'activo', ancho: 10}
+        ],
+        filas: data.map((asignacion) => {
+            const fila = asignacion.toJSON() as unknown as AsignacionReporte;
 
-    hoja.columns = [
-        {header: 'ID', key: 'id', width: 8},
-        {header: 'Turno', key: 'turno', width: 30},
-        {header: 'Cuidadora', key: 'cuidadora', width: 28},
-        {header: 'DNI cuidadora', key: 'dni_cuidadora', width: 16},
-        {header: 'Paciente', key: 'paciente', width: 28},
-        {header: 'DNI paciente', key: 'dni_paciente', width: 16},
-        {header: 'Activa', key: 'activo', width: 10}
-    ];
-    hoja.getRow(1).font = {bold: true};
-
-    data.forEach((asignacion) => {
-        const fila = asignacion.toJSON() as unknown as AsignacionReporte;
-
-        hoja.addRow({
-            id: fila.id,
-            turno: fila.turno
-                ? `${fila.turno.dia_semana} ${fila.turno.hora_inicio} - ${fila.turno.hora_fin}`
-                : '',
-            cuidadora: nombreCompleto(fila.cuidadora?.persona),
-            dni_cuidadora: fila.cuidadora?.persona?.dni ?? '',
-            paciente: nombreCompleto(fila.paciente?.persona),
-            dni_paciente: fila.paciente?.persona?.dni ?? '',
-            activo: fila.activo ? 'Sí' : 'No'
-        });
-    });
-
-    return Buffer.from(await libro.xlsx.writeBuffer());
+            return {
+                id: fila.id,
+                turno: fila.turno
+                    ? `${fila.turno.dia_semana} ${fila.turno.hora_inicio} - ${fila.turno.hora_fin}`
+                    : '',
+                cuidadora: nombreCompleto(fila.cuidadora?.persona),
+                dni_cuidadora: fila.cuidadora?.persona?.dni ?? '',
+                paciente: nombreCompleto(fila.paciente?.persona),
+                dni_paciente: fila.paciente?.persona?.dni ?? '',
+                activo: fila.activo ? 'Sí' : 'No'
+            };
+        })
+    };
 };

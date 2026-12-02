@@ -1,11 +1,13 @@
 import {Request, Response, NextFunction} from 'express';
-import {
-    crearFamiliar,
+import {enviarReporte, parsearFormato} from '../utils/reporte';
+import {describirFiltros, leerOrden, leerTexto} from '../utils/consulta';
+import {crearFamiliar,
     obtenerFamiliar,
     listarFamiliares,
     listarFamiliaresPaginado,
     actualizarFamiliar,
-    eliminarFamiliar
+    eliminarFamiliar,
+    generarReporteFamiliares
 } from '../services/familiar.service';
 
 export const crear = async (
@@ -124,6 +126,29 @@ export const eliminar = async (
         res.status(200).json({
             mensaje: 'Familiar eliminado correctamente'
         });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const reporte = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        const formato = parsearFormato(req.query.formato);
+
+        const filtros = {
+            search: leerTexto(req.query.search),
+            sortBy: leerTexto(req.query.sortBy) ?? 'id',
+            order: leerOrden(req.query.order)
+        };
+
+        const datos = await generarReporteFamiliares(filtros);
+        datos.descripcionFiltros = describirFiltros({busqueda: filtros.search});
+
+        await enviarReporte(res, 'familiares', formato, datos);
     } catch (error) {
         next(error);
     }

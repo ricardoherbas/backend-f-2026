@@ -1,3 +1,4 @@
+import {enviarReporte, parsearFormato} from '../utils/reporte';
 import {Request, Response, NextFunction} from 'express';
 import {RequestAutenticado} from '../middlewares/auth.middleware';
 import {
@@ -171,7 +172,9 @@ export const reporte = async (req: RequestAutenticado, res: Response, next: Next
             filtroActivo = valorActivo === 'true';
         }
 
-        const archivo = await generarReporteTurnos({
+        const formato = parsearFormato(req.query.formato);
+
+        const datos = await generarReporteTurnos({
             search: search ? String(search).trim() : undefined,
             dia_semana: dia_semana ? String(dia_semana) : undefined,
             activo: filtroActivo,
@@ -179,10 +182,7 @@ export const reporte = async (req: RequestAutenticado, res: Response, next: Next
             order: direccion as 'ASC' | 'DESC',
             personaIdCuidadora
         });
-
-        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        res.setHeader('Content-Disposition', 'attachment; filename="turnos.xlsx"');
-        res.status(200).send(archivo);
+        await enviarReporte(res, 'turnos', formato, datos);
     } catch (error) {
         next(error);
     }

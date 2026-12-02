@@ -2,6 +2,8 @@ import {Op, Order, WhereOptions} from 'sequelize';
 import {Medicamento} from '../models';
 import {DatosCrearMedicamento, DatosActualizarMedicamento} from '../interfaces/medicamento.interface';
 import {AppError} from '../utils/app-error';
+import {DatosReporte} from '../utils/reporte';
+import {LIMITE_REPORTE} from '../utils/consulta';
 
 interface FiltrosMedicamentos {
     page: number;
@@ -129,4 +131,30 @@ export const eliminarMedicamento = async (
     }
 
     await medicamento.destroy();
+};
+
+export const generarReporteMedicamentos = async (
+    filtros: Omit<Parameters<typeof listarMedicamentosPaginado>[0], 'page' | 'limit'>
+): Promise<DatosReporte> => {
+    const {datos} = await listarMedicamentosPaginado({
+        ...filtros,
+        page: 1,
+        limit: LIMITE_REPORTE
+    });
+
+    return {
+        titulo: 'Medicamentos',
+        columnas: [
+            {encabezado: 'ID', clave: 'id', ancho: 8},
+            {encabezado: 'Nombre', clave: 'nombre', ancho: 30},
+            {encabezado: 'Presentación', clave: 'presentacion', ancho: 30},
+            {encabezado: 'Cantidad', clave: 'cantidad', ancho: 12}
+        ],
+        filas: datos.map((medicamento) => ({
+            id: medicamento.id,
+            nombre: medicamento.nombre,
+            presentacion: medicamento.presentacion,
+            cantidad: medicamento.cantidad
+        }))
+    };
 };

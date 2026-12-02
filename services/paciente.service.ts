@@ -7,6 +7,8 @@ import {
 import {obtenerPacientesVinculados} from './vinculoFamiliar.service';
 import {obtenerPacientesAsignados} from './asignacion.service';
 import {AppError} from '../utils/app-error';
+import {DatosReporte} from '../utils/reporte';
+import {LIMITE_REPORTE} from '../utils/consulta';
 
 interface FiltrosPacientes {
     page: number;
@@ -369,4 +371,51 @@ export const eliminarPaciente = async (
     }
 
     await paciente.destroy();
+};
+
+type FilaPaciente = {
+    id: number;
+    direccion: string | null;
+    obra_social: string | null;
+    observaciones: string | null;
+    activo: boolean;
+    persona?: {nombre: string; apellido: string; dni: string};
+};
+
+export const generarReportePacientes = async (
+    filtros: Omit<Parameters<typeof listarPacientesPaginado>[0], 'page' | 'limit'>,
+    personaIdFamiliar?: number,
+    personaIdCuidadora?: number
+): Promise<DatosReporte> => {
+    const {datos} = await listarPacientesPaginado(
+        {...filtros, page: 1, limit: LIMITE_REPORTE},
+        personaIdFamiliar,
+        personaIdCuidadora
+    );
+
+    return {
+        titulo: 'Pacientes',
+        columnas: [
+            {encabezado: 'ID', clave: 'id', ancho: 8},
+            {encabezado: 'Apellido', clave: 'apellido', ancho: 20},
+            {encabezado: 'Nombre', clave: 'nombre', ancho: 20},
+            {encabezado: 'DNI', clave: 'dni', ancho: 14},
+            {encabezado: 'Dirección', clave: 'direccion', ancho: 30},
+            {encabezado: 'Obra social', clave: 'obra_social', ancho: 20},
+            {encabezado: 'Activo', clave: 'activo', ancho: 10}
+        ],
+        filas: datos.map((paciente) => {
+            const fila = paciente.toJSON() as unknown as FilaPaciente;
+
+            return {
+                id: fila.id,
+                apellido: fila.persona?.apellido ?? '',
+                nombre: fila.persona?.nombre ?? '',
+                dni: fila.persona?.dni ?? '',
+                direccion: fila.direccion ?? '',
+                obra_social: fila.obra_social ?? '',
+                activo: fila.activo ? 'Sí' : 'No'
+            };
+        })
+    };
 };

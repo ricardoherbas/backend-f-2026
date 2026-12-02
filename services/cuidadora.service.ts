@@ -2,6 +2,8 @@ import {Op, WhereOptions, Order} from 'sequelize';
 import {Cuidadora, Persona} from '../models';
 import {DatosCrearCuidadora} from '../interfaces/cuidadora.interface';
 import {AppError} from '../utils/app-error';
+import {DatosReporte} from '../utils/reporte';
+import {LIMITE_REPORTE} from '../utils/consulta';
 
 interface FiltrosCuidadoras {
     page: number;
@@ -210,4 +212,49 @@ export const eliminarCuidadora = async (id: number) => {
     }
 
     await cuidadora.destroy();
+};
+
+type FilaCuidadora = {
+    id: number;
+    persona?: {
+        nombre: string;
+        apellido: string;
+        dni: string;
+        fecha_nacimiento: string | null;
+        telefono: string | null;
+    };
+};
+
+export const generarReporteCuidadoras = async (
+    filtros: Omit<Parameters<typeof listarCuidadorasPaginado>[0], 'page' | 'limit'>
+): Promise<DatosReporte> => {
+    const {datos} = await listarCuidadorasPaginado({
+        ...filtros,
+        page: 1,
+        limit: LIMITE_REPORTE
+    });
+
+    return {
+        titulo: 'Cuidadoras',
+        columnas: [
+            {encabezado: 'ID', clave: 'id', ancho: 8},
+            {encabezado: 'Apellido', clave: 'apellido', ancho: 22},
+            {encabezado: 'Nombre', clave: 'nombre', ancho: 22},
+            {encabezado: 'DNI', clave: 'dni', ancho: 14},
+            {encabezado: 'Fecha de nacimiento', clave: 'fecha_nacimiento', ancho: 20},
+            {encabezado: 'Teléfono', clave: 'telefono', ancho: 18}
+        ],
+        filas: datos.map((registro) => {
+            const fila = registro.toJSON() as unknown as FilaCuidadora;
+
+            return {
+                id: fila.id,
+                apellido: fila.persona?.apellido ?? '',
+                nombre: fila.persona?.nombre ?? '',
+                dni: fila.persona?.dni ?? '',
+                fecha_nacimiento: fila.persona?.fecha_nacimiento ?? '',
+                telefono: fila.persona?.telefono ?? ''
+            };
+        })
+    };
 };

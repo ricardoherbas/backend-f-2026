@@ -1,12 +1,14 @@
 import {Request, Response, NextFunction} from 'express';
+import {enviarReporte, parsearFormato} from '../utils/reporte';
+import {describirFiltros, leerBooleano, leerOrden, leerTexto} from '../utils/consulta';
 import {RequestAutenticado} from '../middlewares/auth.middleware';
-import {
-    crearPaciente,
+import {crearPaciente,
     obtenerPaciente,
     listarPacientes,
     listarPacientesPaginado,
     actualizarPaciente,
-    eliminarPaciente
+    eliminarPaciente,
+    generarReportePacientes
 } from '../services/paciente.service';
 
 export const crear = async (
@@ -205,6 +207,44 @@ export const eliminar = async (
         res.status(200).json({
             mensaje: 'Paciente eliminado correctamente'
         });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const reporte = async (
+    req: RequestAutenticado,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        const formato = parsearFormato(req.query.formato);
+        const personaIdFamiliar =
+            req.usuario?.rol === 'familiar'
+                ? req.usuario.persona_id
+                : undefined;
+
+        const personaIdCuidadora =
+            req.usuario?.rol === 'cuidadora'
+                ? req.usuario.persona_id
+                : undefined;
+
+        const filtros = {
+            search: leerTexto(req.query.search),
+            obra_social: leerTexto(req.query.obra_social),
+            activo: leerBooleano(req.query.activo, 'activo'),
+            sortBy: leerTexto(req.query.sortBy) ?? 'id',
+            order: leerOrden(req.query.order)
+        };
+
+        const datos = await generarReportePacientes(filtros, personaIdFamiliar, personaIdCuidadora);
+        datos.descripcionFiltros = describirFiltros({
+            busqueda: filtros.search,
+            obra_social: filtros.obra_social,
+            activo: filtros.activo
+        });
+
+        await enviarReporte(res, 'pacientes', formato, datos);
     } catch (error) {
         next(error);
     }

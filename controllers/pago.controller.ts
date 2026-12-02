@@ -1,3 +1,4 @@
+import {enviarReporte, parsearFormato} from '../utils/reporte';
 import {Request, Response, NextFunction} from 'express';
 import {RequestAutenticado} from '../middlewares/auth.middleware';
 import {
@@ -355,7 +356,9 @@ export const reporte = async (
             return;
         }
 
-        const archivo = await generarReportePagos(
+        const formato = parsearFormato(req.query.formato);
+
+        const datos = await generarReportePagos(
             {
                 search: search ? String(search).trim() : undefined,
                 paciente_id: pacienteId,
@@ -368,10 +371,7 @@ export const reporte = async (
             },
             personaIdFamiliar
         );
-
-        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        res.setHeader('Content-Disposition', 'attachment; filename="pagos.xlsx"');
-        res.status(200).send(archivo);
+        await enviarReporte(res, 'pagos', formato, datos);
     } catch (error) {
         next(error);
     }
