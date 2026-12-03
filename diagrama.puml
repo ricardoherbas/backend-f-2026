@@ -16,6 +16,7 @@ entity USUARIOS {
   password_hash
   rol
   activo
+  email_verificado
   creado_en
   actualizado_en
 }
@@ -24,6 +25,15 @@ entity TOKENS_RECUPERACION {
   id <<key>>
   token_hash
   expira_en
+  usado
+  creado_en
+}
+
+entity VERIFICACIONES_EMAIL {
+  id <<key>>
+  codigo_hash
+  expira_en
+  intentos
   usado
   creado_en
 }
@@ -115,6 +125,9 @@ relationship ES_PACIENTE {
 relationship GENERA_TOKEN {
 }
 
+relationship GENERA_VERIFICACION {
+}
+
 relationship REALIZA_PAGO {
 }
 
@@ -179,6 +192,10 @@ ES_PACIENTE -1- PACIENTES
 ' Usuario -> Tokens (1:N)
 USUARIOS -1- GENERA_TOKEN
 GENERA_TOKEN -N- TOKENS_RECUPERACION
+
+' Usuario -> Verificaciones de email (1:N)
+USUARIOS -1- GENERA_VERIFICACION
+GENERA_VERIFICACION -N- VERIFICACIONES_EMAIL
 
 ' Paciente -> Pagos (1:N)
 PACIENTES -1- REALIZA_PAGO

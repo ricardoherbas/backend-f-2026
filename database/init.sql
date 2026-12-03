@@ -15,6 +15,7 @@ CREATE TABLE usuarios (
     password_hash VARCHAR(255) NOT NULL,
     rol VARCHAR(20) NOT NULL,
     activo BOOLEAN NOT NULL DEFAULT TRUE,
+    email_verificado BOOLEAN NOT NULL DEFAULT TRUE,
     creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_usuario_persona
@@ -212,6 +213,28 @@ CREATE TABLE tokens_recuperacion (
         REFERENCES usuarios(id)
         ON DELETE CASCADE
 );
+
+CREATE TABLE verificaciones_email (
+    id SERIAL PRIMARY KEY,
+    usuario_id INT NOT NULL,
+    vinculo_id INT NOT NULL,
+    codigo_hash VARCHAR(64) NOT NULL,
+    expira_en TIMESTAMP NOT NULL,
+    intentos INT NOT NULL DEFAULT 0,
+    usado BOOLEAN NOT NULL DEFAULT FALSE,
+    creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_verificacion_usuario
+        FOREIGN KEY (usuario_id)
+        REFERENCES usuarios(id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_verificacion_vinculo
+        FOREIGN KEY (vinculo_id)
+        REFERENCES vinculos_familiares(id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX idx_verificaciones_email_usuario
+    ON verificaciones_email (usuario_id, usado);
 
 CREATE OR REPLACE FUNCTION actualizar_fecha_modificacion()
 RETURNS TRIGGER AS $$

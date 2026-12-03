@@ -9,6 +9,7 @@ export class Usuario extends Model {
     declare password_hash: string;
     declare rol: RolUsuario;
     declare activo: boolean;
+    declare email_verificado: CreationOptional<boolean>;
     declare creado_en: CreationOptional<Date>;
     declare actualizado_en: CreationOptional<Date>;
 }
@@ -44,6 +45,13 @@ Usuario.init(
             allowNull: false
         },
         activo: {
+            type: DataTypes.BOOLEAN,
+            allowNull: false,
+            defaultValue: true
+        },
+        // Las cuentas creadas por el personal nacen verificadas; solo el
+        // registro de familiares la deja en false hasta confirmar el código.
+        email_verificado: {
             type: DataTypes.BOOLEAN,
             allowNull: false,
             defaultValue: true

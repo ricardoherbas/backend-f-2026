@@ -20,7 +20,7 @@ Las dos opciones empiezan con los pasos 1 y 2.
 | Node.js 20 o superior y npm | No | Sí |
 | PostgreSQL 17 | No | Solo si no usás Docker para la base |
 
-Una cuenta de correo con acceso SMTP es necesaria en ambos casos (ver paso 2).
+Para el envío de correos, podés configurar una cuenta SMTP o utilizar Resend (ver paso 2).
 
 ## 2. Clonar y configurar las variables de entorno
 
@@ -30,7 +30,7 @@ cd backend-f-2026
 cp .env.example .env
 ```
 
-Abrí `.env` y completá **todas** las variables de la tabla.
+Abrí `.env` y completá las variables según el servicio que vayas a utilizar.
 
 | Variable | Obligatoria | Descripción |
 |---|---|---|
@@ -48,14 +48,25 @@ Abrí `.env` y completá **todas** las variables de la tabla.
 | `ADMIN_TELEFONO` | No | Teléfono del administrador. |
 | `ADMIN_EMAIL` | Solo para el seed | **Email con el que el administrador inicia sesión.** |
 | `ADMIN_PASSWORD` | Solo para el seed | **Contraseña con la que el administrador inicia sesión.** |
-| `SMTP_HOST` | Sí | Servidor SMTP (se usa para el correo de recuperación de contraseña). |
-| `SMTP_PORT` | Sí | Puerto SMTP. `587` por defecto; con `465` se usa conexión segura. |
-| `SMTP_USER` | Sí | Usuario SMTP. También es el remitente de los correos. |
-| `SMTP_PASSWORD` | Sí | Contraseña SMTP. |
+| `SMTP_HOST` | Si no se usa Resend | Servidor SMTP para el envío de correos. |
+| `SMTP_PORT` | Si no se usa Resend | Puerto SMTP. `587` por defecto; con `465` se usa conexión segura. |
+| `SMTP_USER` | Si no se usa Resend | Usuario SMTP. También puede utilizarse como remitente de los correos. |
+| `SMTP_PASSWORD` | Si no se usa Resend | Contraseña SMTP. |
+| `RECAPTCHA_SECRET_KEY` | Sí | Clave **secreta** de Google reCAPTCHA v2 (casilla «No soy un robot»). Sin ella, `POST /api/auth/login` y `POST /api/auth/registro` responden `500`. La clave pública va en `VITE_RECAPTCHA_SITE_KEY` del frontend. |
+| `RESEND_API_KEY` | No | Si está configurada, los correos se envían con [Resend](https://resend.com) en lugar de SMTP. |
+| `EMAIL_FROM` | Solo con Resend | Remitente de los correos. Con Resend es obligatorio; con SMTP es opcional (por defecto se usa `SMTP_USER`). |
 | `FRONTEND_URL` | Sí | URL exacta del frontend (esquema + dominio, **sin barra final ni ruta**). Ej.: `http://localhost:5173` o `https://mi-app.vercel.app`. Es el **único origen que acepta el CORS** y se usa en el enlace de recuperación de contraseña. |
 
-> **Importante: las variables SMTP no se pueden dejar vacías.** El backend se detiene al arrancar con el error `Faltan variables de configuración SMTP`.
-> Si solo querés probar el sistema sin enviar correos, poné valores cualquiera (por ejemplo `SMTP_HOST=localhost`, `SMTP_USER=test`, `SMTP_PASSWORD=test`). En ese caso la recuperación de contraseña no va a enviar correos.
+> **Importante: configuración del correo.**
+>
+> Podés utilizar Resend o SMTP:
+>
+> - Si configurás `RESEND_API_KEY`, el backend utiliza Resend para enviar los correos. También tenés que completar `EMAIL_FROM`.
+> - Si no configurás Resend, el backend utiliza SMTP. En ese caso, completá `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` y `SMTP_PASSWORD`.
+>
+> La falta de configuración SMTP no impide que el servidor arranque. Sin embargo, si no hay un servicio de correo configurado, las operaciones que necesitan enviar correos no podrán completarse correctamente.
+
+> **Importante: `RECAPTCHA_SECRET_KEY` es necesaria.** Si no está configurada, el login y el registro no pueden validar el CAPTCHA y responden con un error `500`.
 
 > **Importante: `FRONTEND_URL` tampoco puede quedar vacía.** Si falta, el backend se detiene con el error `Falta la variable FRONTEND_URL para configurar el CORS`.
 
@@ -85,6 +96,12 @@ SMTP_PORT=587
 SMTP_USER=usuario@ejemplo.com
 SMTP_PASSWORD=clave_smtp
 
+# Alternativamente, podés configurar Resend:
+# RESEND_API_KEY=re_xxxxxxxxx
+# EMAIL_FROM=Geriátrico <noreply@tudominio.com>
+
+RECAPTCHA_SECRET_KEY=clave_secreta_de_recaptcha
+
 FRONTEND_URL=http://localhost:5173
 ```
 
@@ -99,6 +116,7 @@ Hay dos formas de tener usuarios para entrar al sistema. Pueden usarse juntas.
 ### 3.1. Datos de prueba incluidos en `database/init.sql`
 
 Al crear la base por primera vez, `init.sql` carga datos ficticios: personas, usuarios, pacientes, turnos, asignaciones, medicamentos, tratamientos, partes diarios y pagos.
+
 **Todas las cuentas de prueba usan la contraseña `123456789`.**
 
 | Rol | Email |
@@ -158,7 +176,7 @@ docker compose logs -f backend
 
 En los logs tiene que aparecer:
 
-```
+```text
 Conexión a PostgreSQL establecida
 La API está escuchando en el puerto: 3000
 ```
@@ -252,8 +270,10 @@ Iniciá sesión con una de las cuentas del paso 3:
 ```bash
 curl -X POST http://localhost:3000/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@geriatrico.com","password":"123456789"}'
+  -d '{"email":"admin@geriatrico.com","password":"123456789","captcha_token":"<token de reCAPTCHA>"}'
 ```
+
+> El login y el registro exigen un `captcha_token` válido (lo genera el widget de reCAPTCHA del frontend). Para probar con curl o Postman podés usar las claves de prueba de Google reCAPTCHA (ver su FAQ), con las que cualquier token es aceptado.
 
 Si todo está bien, la respuesta incluye un token de sesión. Para los demás endpoints, enviá el token en el encabezado `Authorization: Bearer <token>`.
 
@@ -269,7 +289,7 @@ Todos cuelgan de `/api`. Salvo en `auth`, todos requieren token. Entre paréntes
 
 | Ruta base | Métodos principales | Roles |
 |---|---|---|
-| `/api/auth` | `POST /registro`, `POST /login`, `GET /perfil`, `POST /recuperar-password`, `POST /restablecer-password` | Público (excepto `/perfil`, que pide token) |
+| `/api/auth` | `POST /registro` (reCAPTCHA; envía un código de 6 dígitos al email), `POST /verificar-email`, `POST /reenviar-codigo`, `POST /login` (reCAPTCHA; exige email verificado), `GET /perfil`, `POST /recuperar-password`, `POST /restablecer-password` | Público (excepto `/perfil`, que pide token) |
 | `/api/usuarios` | `POST`, `GET`, `GET /:id`, `PUT /:id`, `PATCH /:id/activar`, `PATCH /:id/desactivar` | administrador; secretaria (solo sobre cuentas con rol cuidadora) |
 | `/api/administradores` | `POST`, `GET`, `GET /:id`, `DELETE /:id` | administrador |
 | `/api/secretarias` | `POST`, `GET`, `GET /:id`, `PUT /:id`, `DELETE /:id` | administrador |
@@ -308,7 +328,7 @@ curl -H "Authorization: Bearer <token>" \
 
 | Síntoma | Causa y solución |
 |---|---|
-| `Faltan variables de configuración SMTP` al arrancar | Alguna variable `SMTP_*` está vacía. Completala (ver paso 2). |
+| Error al enviar un correo | Verificá que `RESEND_API_KEY` y `EMAIL_FROM` estén configuradas si usás Resend, o que los datos `SMTP_*` sean correctos si usás SMTP. |
 | `Falta la variable FRONTEND_URL para configurar el CORS` | Completá `FRONTEND_URL` en el `.env` (sin barra final). |
 | El navegador bloquea las peticiones por CORS | `FRONTEND_URL` no coincide exactamente con el origen del frontend (esquema, dominio y puerto; sin barra final). |
 | `Faltan datos obligatorios del administrador en el .env` | Completá las variables `ADMIN_*` obligatorias y volvé a ejecutar el seed. |
@@ -328,18 +348,19 @@ npm run build   # compila TypeScript a dist/
 
 ## 9. Estructura del proyecto
 
+```text
+app.ts                  Punto de entrada: conecta a la base y arranca el servidor
+core/server.ts          Configuración de Express, CORS y montaje de rutas
+config/                 Configuración de la conexión a PostgreSQL
+routes/                 Definición de endpoints y permisos por rol
+controllers/            Reciben la petición y devuelven la respuesta
+services/               Lógica de negocio y acceso a datos
+validators/              Validación de los datos de entrada
+middlewares/             Autenticación (JWT), roles y manejo de errores
+models/                  Modelos de Sequelize y sus relaciones
+interfaces/, types/      Tipos de TypeScript
+database/init.sql        Esquema de tablas y datos de prueba
+database/seeds/          Seed del administrador inicial
+diagrama.puml             Diagrama entidad-relación (PlantUML)
 ```
-app.ts                 Punto de entrada: conecta a la base y arranca el servidor
-core/server.ts         Configuración de Express, CORS y montaje de rutas
-config/                Conexión a PostgreSQL y al servidor SMTP
-routes/                Definición de endpoints y permisos por rol
-controllers/           Reciben la petición y devuelven la respuesta
-services/              Lógica de negocio y acceso a datos
-validators/            Validación de los datos de entrada
-middlewares/           Autenticación (JWT), roles y manejo de errores
-models/                Modelos de Sequelize y sus relaciones
-interfaces/, types/    Tipos de TypeScript
-database/init.sql      Esquema de tablas y datos de prueba
-database/seeds/        Seed del administrador inicial
-diagrama.puml          Diagrama entidad-relación (PlantUML)
-```
+

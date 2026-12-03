@@ -9,8 +9,9 @@
     "start": "node dist/app.js",
     "seed": "ts-node-dev --transpile-only database/seeds/admin.seed.ts",
     "lint": "eslint .",
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "prepare": "husky"
+    "test": "vitest run",
+    "prepare": "husky",
+    "test:watch": "vitest"
   },
   "repository": {
     "type": "git",
@@ -50,10 +51,14 @@
     "husky": "^9.1.7",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.72.1"
+    "typescript-eslint": "^8.72.1",
+    "vitest": "^4.0.0"
   },
   "overrides": {
     "sequelize": {
+      "uuid": "11.1.1"
+    },
+    "exceljs": {
       "uuid": "11.1.1"
     }
   }

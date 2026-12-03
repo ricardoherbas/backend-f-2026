@@ -13,6 +13,7 @@ export { Tratamiento } from './tratamiento';
 export { ParteDiario } from './parteDiario';
 export { Pago } from './pago';
 export { TokenRecuperacion } from './tokenRecuperacion';
+export { VerificacionEmail } from './verificacionEmail';
 
 // Carga las relaciones entre los modelos
 import './relaciones';
