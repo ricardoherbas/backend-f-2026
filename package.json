@@ -9,8 +9,12 @@
     "start": "node dist/app.js",
     "seed": "ts-node-dev --transpile-only database/seeds/admin.seed.ts",
     "lint": "eslint .",
-    "test": "echo \"Tests pendientes de implementación (Jest + Supertest)\"",
-    "prepare": "husky"
+    "test": "vitest run",
+    "prepare": "husky",
+    "test:watch": "vitest",
+    "test:unit": "vitest run test/unitarios",
+    "test:integracion": "vitest run test/integracion",
+    "test:coverage": "vitest run --coverage"
   },
   "repository": {
     "type": "git",
@@ -46,11 +50,15 @@
     "@types/node": "^26.6.2",
     "@types/nodemailer": "^8.0.2",
     "@types/pdfkit": "^0.17.7",
+    "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9.39.5",
     "husky": "^9.1.7",
+    "supertest": "^7.3.2",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.72.1"
+    "typescript-eslint": "^8.72.1",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "sequelize": {
