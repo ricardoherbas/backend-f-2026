@@ -34,10 +34,8 @@ const enviarConResend = async (
     });
 
     if (!respuesta.ok) {
-        const detalle = await respuesta.text();
-
         throw new Error(
-            `Resend respondió con estado ${respuesta.status}: ${detalle}`
+            `Resend respondió con estado ${respuesta.status}`
         );
     }
 };
